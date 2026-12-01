@@ -3,7 +3,9 @@
 A full-bar replacement for the Omarchy shell, styled after Android's quick
 settings, with pixel matrices instead of percentages.
 
-![The expanded notch shade](screenshot.png)
+![Desktop with the notch pill](screenshots/desktop-notch.png)
+
+![Desktop with the quick-settings menu open](screenshots/desktop-menu.png)
 
 - **Hidden** by default: windows get the whole screen. Touch the top-center
   edge and the pill slides down.
@@ -15,6 +17,8 @@ settings, with pixel matrices instead of percentages.
   workspaces with CPU/RAM matrices.
 
 ## Quick-settings icons
+
+![The quick-settings menu up close](screenshots/shade-closeup.png)
 
 A row of round icons (accent-filled when on). Tap to toggle; press-and-hold
 or right-click to slide its detail down (a dot under the icon marks one).
