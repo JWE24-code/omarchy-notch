@@ -7,8 +7,8 @@ import qs.Commons as Commons
 import "NotchModel.js" as Model
 
 // Full-bar replacement: one notch per screen, hung from the top edge.
-// Enable with `omarchy plugin enable joeri.notch`; your normal bar layout stays
-// in shell.json, so `omarchy plugin disable joeri.notch` brings it back.
+// Enable with `omarchy plugin enable notch-bar`; your normal bar layout stays
+// in shell.json, so `omarchy plugin disable notch-bar` brings it back.
 Item {
   id: root
 
@@ -160,7 +160,7 @@ Item {
   }
 
   // Keeps every notch expanded until toggled again; bind it to a key with
-  // `omarchy-shell joeri.notch toggle`.
+  // `omarchy-shell notch-bar toggle`.
   property bool pinned: false
   property string requestedSection: ""
   // Shows the pill; set by a lone Super tap (bound in ~/.config/hypr/bindings.lua),
@@ -168,7 +168,7 @@ Item {
   property bool peeking: false
   Timer { id: peekTimer; interval: 3000; onTriggered: root.peeking = false }
   ShellIpc {
-    target: "joeri.notch"
+    target: "notch-bar"
     function toggle(): void { root.pinned = !root.pinned }
     function open(): void { root.pinned = true }
     function close(): void { root.pinned = false; root.requestedSection = "" }

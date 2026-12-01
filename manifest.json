@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "id": "joeri.notch",
+  "id": "notch-bar",
   "name": "Notch Bar",
   "version": "1.0.0",
-  "author": "joeri",
+  "author": "JWE24-code",
   "description": "Replaces the top bar with a centered notch pill showing time and battery; hover for a second to expand it into date, battery detail, workspaces and quick stats.",
   "kinds": [
     "bar"

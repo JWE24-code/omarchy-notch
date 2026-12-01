@@ -1,4 +1,4 @@
-# joeri.notch — Notch Bar
+# notch-bar — Notch Bar
 
 A full-bar replacement for the Omarchy shell, styled after Android's quick
 settings, with pixel matrices instead of percentages.
@@ -36,14 +36,14 @@ Tap the clock for a month calendar with ISO weeks, and the battery for power.
 
     omarchy plugin add https://github.com/JWE24-code/omarchy-notch.git --enable
 
-Update later with `omarchy plugin update joeri.notch`.
+Update later with `omarchy plugin update notch-bar`.
 
 ## Use
 
-    omarchy plugin enable joeri.notch     # use the notch as the bar
-    omarchy plugin disable joeri.notch    # back to the normal bar (layout untouched)
-    omarchy-shell joeri.notch toggle      # pin the shade open/closed
-    omarchy-shell joeri.notch section network   # open on a section (clock, power, audio, network, bluetooth, display)
+    omarchy plugin enable notch-bar     # use the notch as the bar
+    omarchy plugin disable notch-bar    # back to the normal bar (layout untouched)
+    omarchy-shell notch-bar toggle      # pin the shade open/closed
+    omarchy-shell notch-bar section network   # open on a section (clock, power, audio, network, bluetooth, display)
 
 Changes to the active bar's code need `omarchy restart shell`.
 
@@ -56,7 +56,7 @@ release bind when another key was pressed during the hold.
 
 ```lua
 for _, keys in ipairs({ "Super_L", "SUPER + Super_L" }) do
-  o.bind(keys, "Show notch bar", "omarchy-shell -q joeri.notch tap", { release = true, non_consuming = true })
+  o.bind(keys, "Show notch bar", "omarchy-shell -q notch-bar tap", { release = true, non_consuming = true })
 end
 ```
 
