@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "id": "notch-bar",
+  "id": "io.github.jwe24-code.notch-bar",
   "name": "Notch Bar",
   "version": "1.0.0",
   "author": "JWE24-code",
@@ -10,5 +10,6 @@
   ],
   "entryPoints": {
     "bar": "NotchBar.qml"
-  }
+  },
+  "license": "MIT"
 }
