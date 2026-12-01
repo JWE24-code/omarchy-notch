@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "joeri.notch",
+  "name": "Notch Bar",
+  "version": "1.0.0",
+  "author": "joeri",
+  "description": "Replaces the top bar with a centered notch pill showing time and battery; hover for a second to expand it into date, battery detail, workspaces and quick stats.",
+  "kinds": [
+    "bar"
+  ],
+  "entryPoints": {
+    "bar": "NotchBar.qml"
+  }
+}

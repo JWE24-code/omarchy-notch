@@ -1,0 +1,78 @@
+# joeri.notch — Notch Bar
+
+A full-bar replacement for the Omarchy shell, styled after Android's quick
+settings, with pixel matrices instead of percentages.
+
+![The expanded notch shade](screenshot.png)
+
+- **Hidden** by default: windows get the whole screen. Touch the top-center
+  edge and the pill slides down.
+- **Pill**: time and a battery pixel matrix (accent while charging, warning
+  colour at ≤15%).
+- **Shade** (hover the pill 1 s, or click it): clock and date, battery,
+  brightness and volume matrix sliders (drag or scroll), a row of
+  quick-settings icons, and
+  workspaces with CPU/RAM matrices.
+
+## Quick-settings icons
+
+A row of round icons (accent-filled when on). Tap to toggle; press-and-hold
+or right-click to slide its detail down (a dot under the icon marks one).
+Hovering an icon shows its name and state underneath.
+
+| Icon | Tap | Detail |
+|---|---|---|
+| Internet | Wi-Fi on/off | networks (known first), signal matrix, connect/disconnect, password prompt |
+| Bluetooth | radio on/off (`omarchy-bluetooth-power`) | connected/paired/nearby devices, battery matrix, connect/pair |
+| Sound | mute | output picker, microphone slider, per-app sliders |
+| Power mode | opens detail | battery facts, segmented profile picker (`omarchy-powerprofiles-set`) |
+| Display | opens detail | monitors on/off, brightness for other monitors, scale presets, text size |
+| Night light, Do not disturb, Stay awake | Omarchy's own services | — |
+| Keyboard light | on/off (`brightnessctl`) | — |
+
+Tap the clock for a month calendar with ISO weeks, and the battery for power.
+
+## Install
+
+    omarchy plugin add https://github.com/JWE24-code/omarchy-notch.git --enable
+
+Update later with `omarchy plugin update joeri.notch`.
+
+## Use
+
+    omarchy plugin enable joeri.notch     # use the notch as the bar
+    omarchy plugin disable joeri.notch    # back to the normal bar (layout untouched)
+    omarchy-shell joeri.notch toggle      # pin the shade open/closed
+    omarchy-shell joeri.notch section network   # open on a section (clock, power, audio, network, bluetooth, display)
+
+Changes to the active bar's code need `omarchy restart shell`.
+
+### Tap Super to show the notch (optional)
+
+Add this to `~/.config/hypr/bindings.lua`. A lone tap of the left Super key
+shows the pill for 3 s (hovering keeps it open); tap again to hide it. Super
+shortcuts such as Super+Enter don't trigger it, because Hyprland skips a
+release bind when another key was pressed during the hold.
+
+```lua
+for _, keys in ipairs({ "Super_L", "SUPER + Super_L" }) do
+  o.bind(keys, "Show notch bar", "omarchy-shell -q joeri.notch tap", { release = true, non_consuming = true })
+end
+```
+
+Other IPC calls: `peek` / `unpeek` (show / hide the pill), `open` / `close`
+(pin the shade).
+
+## Files
+
+- `NotchBar.qml`: host contract, shared state/services, Bluetooth discovery, IPC
+- `NotchWindow.qml`: the notch: autohide, pill, shade, tiles, drawer
+- `PixelMatrix.qml`: the device-pixel-snapped dot matrix (also a slider)
+- `ui/`: IconTile, Tile, ToggleSwitch, MatrixSlider, ListRow, Segmented, PlainLabel
+- `sections/`: Clock, Power, Audio, Network, Bluetooth, Display drawers
+- `NotchModel.js`: pure helpers; `node tests/run.js` tests them
+- `i18n/`: en, nl
+
+## License
+
+MIT
