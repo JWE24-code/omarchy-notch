@@ -36,6 +36,26 @@ Hovering an icon shows its name and state underneath.
 
 Tap the clock for a month calendar with ISO weeks, and the battery for power.
 
+## Your other bar widgets
+
+Below the quick-settings icons, the shade has a plugin row with every other
+widget from your bar layout in `~/.config/omarchy/shell.json`: Tailscale,
+the tray, weather, Dropbox, and any third-party widget. They work as they do
+on the normal bar, and a widget's popup card opens just below the notch.
+
+- **Add one:** `omarchy bar put <widget-id>` (or add it to `bar.layout`).
+- **Remove one:** take it off the layout, or keep it on the layout and hide it
+  from the notch only:
+
+  ```json
+  "bar": { "notch": { "hidden": ["omarchy.weather"] } }
+  ```
+
+- Widgets the notch already draws itself (clock, network, Bluetooth, audio,
+  display, power, workspaces) are left out, and an indicators widget shows only
+  the indicators the notch has no tile for (screen recording, reminders, ...).
+- Panel hotkeys such as `omarchy-shell shell toggle omarchy.tailscale` work too.
+
 ## Install
 
     omarchy plugin add https://github.com/JWE24-code/omarchy-notch.git --enable

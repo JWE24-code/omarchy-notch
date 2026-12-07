@@ -36,9 +36,18 @@ Item {
   readonly property color foreground: Commons.Color.bar.text
 
   function barSizeFor(screenName) { return root.barSize }
-  function summonBarWidget(id) { return false }
-  function hideBarWidget(id) { return false }
-  function isBarWidgetOpen(id) { return false }
+  // Panel hotkeys and `omarchy-shell shell toggle <id>` reach a hosted widget
+  // through these, as they reach one on the stock bar.
+  function panelWidget(id) {
+    var items = root.liveWidgets(String(id || "")).filter(function(item) {
+      return typeof item.open === "function" && typeof item.close === "function" && item.opened !== undefined
+    })
+    for (var i = 0; i < items.length; i++) if (items[i].opened === true) return items[i]
+    return items.length > 0 ? items[0] : null
+  }
+  function summonBarWidget(id) { var item = panelWidget(id); if (!item) return false; item.open(); return true }
+  function hideBarWidget(id) { var item = panelWidget(id); if (!item) return false; item.close(); return true }
+  function isBarWidgetOpen(id) { var item = panelWidget(id); return !!item && item.opened === true }
   function run(command) { Quickshell.execDetached(["bash", "-c", command]) }
 
   // ---- Shell services (same handles the built-in indicators use) ----
@@ -92,6 +101,107 @@ Item {
     kbdLevel = kbdOn ? 0 : kbdMax
     Quickshell.execDetached(["brightnessctl", "-c", "leds", "-d", kbdDevice, "-q", "set", String(kbdLevel)])
   }
+
+  // ---- Hosted bar widgets ----
+  // Every other widget on the bar layout in shell.json, shown in the shade's
+  // plugin row: `omarchy bar put <id>` adds one, removing it from the layout
+  // takes it away. `bar.notch.hidden` in shell.json lists ids to leave out.
+  readonly property var builtInSkips: []
+  property var hostedWidgets: []
+  readonly property var widgetCatalog: barWidgetRegistry && barWidgetRegistry.widgets ? barWidgetRegistry.widgets : ({})
+
+  function widgetComponent(id) {
+    var entry = root.widgetCatalog[String(id || "")]
+    return entry && entry.component ? entry.component : null
+  }
+
+  function refreshHostedWidgets() {
+    var config = root.barConfig || {}
+    var hidden = config.notch && Array.isArray(config.notch.hidden) ? config.notch.hidden : []
+    var next = Model.hostedWidgets(config.layout, root.manifest ? root.manifest.id : "",
+      root.builtInSkips.concat(hidden)).filter(function(w) { return !!root.widgetComponent(w.id) })
+    // Rebuilding the list rebuilds every hosted widget, closing its popup, so
+    // only replace it when it really changed.
+    if (JSON.stringify(next) !== JSON.stringify(root.hostedWidgets)) root.hostedWidgets = next
+  }
+  onBarConfigChanged: Qt.callLater(refreshHostedWidgets)
+  onManifestChanged: Qt.callLater(refreshHostedWidgets)
+  onWidgetCatalogChanged: Qt.callLater(refreshHostedWidgets)
+  Component.onCompleted: refreshHostedWidgets()
+
+  // One api per hosted widget id, shared by its instances on every screen.
+  property var widgetApis: ({})
+  Component { id: widgetApiComponent; NotchWidgetApi { } }
+
+  function widgetApiFor(moduleName) {
+    var key = String(moduleName || "")
+    if (!key) return null
+    if (root.widgetApis[key]) return root.widgetApis[key]
+    var api = widgetApiComponent.createObject(root, {
+      pluginId: key,
+      moduleName: key,
+      host: root,
+      // The shell's scoped facade for a widget a replacement bar hosts: it
+      // may only open, close and configure that widget's own entry.
+      shell: root.shell && typeof root.shell.pluginShellForBarEntry === "function"
+        ? root.shell.pluginShellForBarEntry("notch", key) : null,
+      _showTooltip: function(target, text) { root.tooltipTarget = target; root.tooltipText = text },
+      _hideTooltip: function(target) { if (root.tooltipTarget === target) { root.tooltipTarget = null; root.tooltipText = "" } },
+      _registerClickTarget: function(target) {},
+      _unregisterClickTarget: function(target) {},
+      _requestPopout: function(owner) { root.requestPopout(key, owner) },
+      _releasePopout: function(owner) { root.releasePopout(owner) },
+      _notePopoutCard: function(card) {},
+      _popoutCardFor: function(owner) { return null },
+      _switchPanelFrom: function(owner, direction) { return false },
+      _targetBelongsToWindow: function(target, window) { return false },
+      _moduleWidgets: function(requestedId) { return requestedId === key ? root.liveWidgets(key) : [] },
+      _run: function(command) { root.run(command) },
+      _barSizeFor: function(screenName) { return root.popoutFloorFor(screenName) }
+    })
+    if (!api) return null
+    var next = Object.assign({}, root.widgetApis)
+    next[key] = api
+    root.widgetApis = next
+    return api
+  }
+
+  // Live hosted items, for a widget that relays a call to its copies.
+  property var widgetItems: []
+  function addWidgetItem(id, item) { root.widgetItems = root.widgetItems.concat([{ id: id, item: item }]) }
+  function removeWidgetItem(item) { root.widgetItems = root.widgetItems.filter(function(w) { return w.item !== item }) }
+  function liveWidgets(id) {
+    return root.widgetItems.filter(function(w) { return w.id === id && !!w.item }).map(function(w) { return w.item })
+  }
+
+  // One popup at a time, as on the stock bar: a widget opening its card
+  // takes over from whichever was open.
+  property var activePopout: null
+  property string activePopoutOwner: ""
+  function requestPopout(owner, item) { root.activePopout = item; root.activePopoutOwner = owner }
+  function releasePopout(item) {
+    if (root.activePopout !== item) return
+    root.activePopout = null
+    root.activePopoutOwner = ""
+  }
+
+  // Each notch reports where it ends on its screen; popups open below that.
+  property var popoutFloors: ({})
+  function setPopoutFloor(screenName, y) {
+    var value = Math.ceil(y)
+    if (root.popoutFloors[screenName] === value) return
+    var next = Object.assign({}, root.popoutFloors)
+    next[screenName] = value
+    root.popoutFloors = next
+  }
+  function popoutFloorFor(screenName) {
+    var y = root.popoutFloors[screenName]
+    return y === undefined ? Style.bar.sizeHorizontal : y
+  }
+
+  // A hosted widget's tooltip, shown in the shade's caption line.
+  property var tooltipTarget: null
+  property string tooltipText: ""
 
   // ---- Shared state ----
   Commons.Translations { id: catalog; directory: Qt.resolvedUrl("i18n") }

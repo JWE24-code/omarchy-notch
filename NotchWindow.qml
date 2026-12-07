@@ -90,7 +90,26 @@ PanelWindow {
   }
   Component.onDestruction: if (expanded && notchBar) notchBar.expandedCount -= 1
 
-  readonly property bool holdOpen: sliding || keyboardWanted
+  // A hosted widget's popup card keeps the shade open, so the card hangs
+  // from the widget that opened it.
+  readonly property bool popoutOpen: !!notchBar && !!notchBar.activePopout
+  readonly property bool holdOpen: sliding || keyboardWanted || popoutOpen
+  // A card opened from the keyboard (its IPC or a keybinding) unfolds the shade.
+  onPopoutOpenChanged: if (popoutOpen && !expanded) { revealed = true; hoverExpanded = true }
+  // Where this notch ends, so popups open below it.
+  readonly property real popoutFloor: shown ? notch.y + notch.height : 0
+  onPopoutFloorChanged: if (notchBar && screen) notchBar.setPopoutFloor(screen.name, popoutFloor)
+
+  // A hosted widget's tooltip, when the widget is in this notch.
+  readonly property var widgetCaption: {
+    var bar = win.notchBar
+    if (!bar || !bar.tooltipText || !win.ownsItem(bar.tooltipTarget)) return null
+    return Model.captionFromTooltip(bar.tooltipText)
+  }
+  function ownsItem(item) {
+    for (var it = item; it; it = it.parent) if (it === pluginArea) return true
+    return false
+  }
   Timer { id: expandTimer; interval: 1000; onTriggered: win.hoverExpanded = true }
   Timer {
     id: collapseTimer
@@ -500,11 +519,12 @@ PanelWindow {
         Layout.fillWidth: true
         Layout.topMargin: -win.unit * 0.15
         spacing: win.unit * 0.3
-        readonly property var tile: win.hoveredTile || win.openTile
+        readonly property var tile: win.hoveredTile || win.widgetCaption || win.openTile
         opacity: tile ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Style.duration(120) } }
         Item { Layout.fillWidth: true }
         PlainLabel {
+          Layout.maximumWidth: win.expandedWidth * 0.6
           text: parent.tile ? parent.tile.title : " "
           caps: true
           color: parent.tile && parent.tile.active ? win.accent : win.fg
@@ -517,6 +537,33 @@ PanelWindow {
           color: win.dim
         }
         Item { Layout.fillWidth: true }
+      }
+
+      // Plugins: every other widget on the bar layout, hosted as on the bar.
+      Rectangle {
+        id: pluginArea
+        Layout.fillWidth: true
+        visible: !!win.notchBar && win.notchBar.hostedWidgets.length > 0
+        implicitHeight: pluginFlow.implicitHeight + win.unit * 0.3
+        radius: win.unit * 0.9
+        color: Util.alpha(win.fg, 0.05)
+
+        Flow {
+          id: pluginFlow
+          x: win.unit * 0.3
+          y: win.unit * 0.15
+          width: parent.width - win.unit * 0.6
+          Repeater {
+            model: win.notchBar ? win.notchBar.hostedWidgets : []
+            delegate: WidgetHost {
+              required property var modelData
+              notchBar: win.notchBar
+              widgetId: modelData.id
+              widgetSettings: modelData.settings
+              gap: win.unit * 0.15
+            }
+          }
+        }
       }
 
       // Drawer: slides down with the chosen tile's detail.

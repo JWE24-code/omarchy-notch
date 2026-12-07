@@ -4,7 +4,7 @@ const path = require("path")
 const assert = require("assert")
 
 const src = fs.readFileSync(path.join(__dirname, "..", "NotchModel.js"), "utf8").replace(/^\.pragma library\s*/, "")
-const M = new Function(src + "; return { splitDuration, parseCpuTimes, cpuUsage, memUsage, splitTerse, sanitizeLabel, parseNetwork, workspaceIds, clampPercent, litCells, cellLit, sliderValue, isoWeek, monthGrid, isHumanDeviceName, parseKeyValues, parseProfiles, capitalize, cleanScale, availableScales, parseMonitors, nearestTextSize }")()
+const M = new Function(src + "; return { splitDuration, parseCpuTimes, cpuUsage, memUsage, splitTerse, sanitizeLabel, parseNetwork, workspaceIds, clampPercent, litCells, cellLit, sliderValue, isoWeek, monthGrid, isHumanDeviceName, parseKeyValues, parseProfiles, capitalize, cleanScale, availableScales, parseMonitors, nearestTextSize, hostedWidgets, captionFromTooltip }")()
 
 let n = 0
 function t(name, fn) { fn(); n++ }
@@ -110,6 +110,35 @@ t("display helpers", () => {
   assert.deepStrictEqual(M.parseMonitors("not json"), [])
   assert.strictEqual(M.nearestTextSize(13), 12)
   assert.strictEqual(M.nearestTextSize(18), 16)
+})
+
+t("hosted widgets", () => {
+  const layout = {
+    left: [{ id: "omarchy.menu" }],
+    center: [{ id: "omarchy.clock", format: "HH:mm" }],
+    right: ["omarchy.tailscale", { id: "omarchy.network" }, { id: "alice.counter", step: 2 }, { id: "omarchy.tailscale" }],
+    centerEnd: [{ id: "my.custom", exec: "date" }, { id: "self.notch" }],
+    tray: [{ id: "superwhisper.panel" }],
+    bogus: [{ id: "ignored.section" }]
+  }
+  assert.deepStrictEqual(M.hostedWidgets(layout, "self.notch", ["alice.skipme"]).map(w => w.id),
+    ["omarchy.menu", "omarchy.tailscale", "alice.counter", "superwhisper.panel"])
+  assert.deepStrictEqual(M.hostedWidgets(layout, "", []).find(w => w.id === "alice.counter").settings, { step: 2 })
+  assert.deepStrictEqual(M.hostedWidgets(layout, "", ["alice.counter"]).map(w => w.id).includes("alice.counter"), false)
+  assert.deepStrictEqual(M.hostedWidgets(null), [])
+  // Indicators widgets lose the ones the notch has tiles for.
+  const ind = M.hostedWidgets({ left: [{ id: "omarchy.indicators" }, { id: "me.indicators", alwaysShow: true }] })
+  assert.deepStrictEqual(ind[0].settings.items, ["PasswordlessSudo", "PasswordlessLogin", "ScreenRecording", "RemoteSession", "Reminder"])
+  assert.deepStrictEqual(ind[1].settings, { alwaysShow: true, items: ["Dictation", "ScreenRecording", "Reminder"] })
+  assert.deepStrictEqual(M.hostedWidgets({ left: [{ id: "me.indicators", indicators: ["Dnd", { id: "Reminder" }] }] })[0].settings, { items: [{ id: "Reminder" }] })
+  assert.deepStrictEqual(M.hostedWidgets({ left: [{ id: "me.indicators", items: ["Dnd", "NightLight"] }] }), [])
+  assert.deepStrictEqual(M.hostedWidgets({ right: "nope" }), [])
+})
+
+t("tooltip caption", () => {
+  assert.deepStrictEqual(M.captionFromTooltip("Tailscale\nConnected\n\n100.1.2.3"), { title: "Tailscale", subtitle: "Connected · 100.1.2.3", active: false })
+  assert.strictEqual(M.captionFromTooltip(""), null)
+  assert.strictEqual(M.captionFromTooltip(null), null)
 })
 
 t("every Text in the QML is plain text", () => {

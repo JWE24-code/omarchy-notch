@@ -264,3 +264,81 @@ function nearestTextSize(px) {
     if (Math.abs(TEXT_SIZES[i] - px) < Math.abs(best - px)) best = TEXT_SIZES[i]
   return best
 }
+
+// ---- Hosted bar widgets ----
+// Bar-layout widgets the notch already draws itself, so it doesn't host them twice.
+var COVERED_WIDGETS = ["omarchy.clock", "omarchy.network", "omarchy.bluetooth", "omarchy.audio",
+  "omarchy.monitor", "omarchy.power", "omarchy.workspaces", "omarchy.spacer"]
+// Status indicators the notch has its own tiles for; an indicators widget it
+// hosts shows only the rest (screen recording, dictation, reminders, ...).
+var COVERED_INDICATORS = ["NightLight", "Dnd", "StayAwake", "KeyboardLight"]
+// What an indicators widget shows when its entry lists none: the stock one,
+// and the set `omarchy plugin clone omarchy.indicators` starts a clone with.
+var STOCK_INDICATORS = ["PasswordlessSudo", "PasswordlessLogin", "ScreenRecording", "RemoteSession", "Reminder", "NightLight", "Dnd", "StayAwake"]
+var CLONED_INDICATORS = ["Dictation", "ScreenRecording", "Reminder", "NightLight", "Dnd", "StayAwake", "KeyboardLight"]
+
+function isIndicatorsWidget(id) {
+  return id === "omarchy.indicators" || /\.indicators$/.test(id)
+}
+
+// An indicators widget's settings with the notch's own indicators taken out;
+// null when nothing would be left to show.
+function withoutCoveredIndicators(id, settings) {
+  var listed = Array.isArray(settings.items) && settings.items.length > 0 ? settings.items
+    : (Array.isArray(settings.indicators) && settings.indicators.length > 0 ? settings.indicators
+    : (id === "omarchy.indicators" ? STOCK_INDICATORS : CLONED_INDICATORS))
+  var items = listed.filter(function(item) {
+    var name = typeof item === "string" ? item : (item && typeof item === "object" ? String(item.id || "") : "")
+    return name !== "" && COVERED_INDICATORS.indexOf(name) === -1
+  })
+  if (items.length === 0) return null
+  var next = {}
+  for (var key in settings) if (key !== "indicators") next[key] = settings[key]
+  next.items = items
+  return next
+}
+var LAYOUT_SECTIONS = ["left", "centerBegin", "center", "centerEnd", "right", "tray"]
+
+// The widgets from shell.json's bar layout the notch should host, in bar
+// order: [{ id, settings }]. Skips the ones it covers, any in `skip`, itself,
+// duplicates, and custom command/QML modules (they have no registry entry).
+function hostedWidgets(layout, selfId, skip) {
+  var out = []
+  if (!layout || typeof layout !== "object") return out
+  var skipped = {}
+  var i
+  for (i = 0; i < COVERED_WIDGETS.length; i++) skipped[COVERED_WIDGETS[i]] = true
+  var extra = Array.isArray(skip) ? skip : []
+  for (i = 0; i < extra.length; i++) skipped[String(extra[i])] = true
+  if (selfId) skipped[String(selfId)] = true
+  for (var s = 0; s < LAYOUT_SECTIONS.length; s++) {
+    var list = layout[LAYOUT_SECTIONS[s]]
+    if (!Array.isArray(list)) continue
+    for (var j = 0; j < list.length; j++) {
+      var entry = list[j]
+      var id = typeof entry === "string" ? entry
+        : (entry && typeof entry === "object" && entry.id !== undefined && entry.id !== null ? String(entry.id) : "")
+      if (!id || skipped[id]) continue
+      var settings = {}
+      if (entry && typeof entry === "object")
+        for (var key in entry) if (key !== "id") settings[key] = entry[key]
+      if (settings.exec || settings.source || settings.type) continue
+      if (isIndicatorsWidget(id)) {
+        settings = withoutCoveredIndicators(id, settings)
+        if (!settings) continue
+      }
+      skipped[id] = true
+      out.push({ id: id, settings: settings })
+    }
+  }
+  return out
+}
+
+// A widget tooltip as the shade's caption: first line as the title, the
+// rest joined as the subtitle.
+function captionFromTooltip(text) {
+  var lines = String(text === undefined || text === null ? "" : text).split("\n")
+    .map(function(l) { return l.trim() }).filter(function(l) { return l !== "" })
+  if (lines.length === 0) return null
+  return { title: lines[0], subtitle: lines.slice(1).join(" · "), active: false }
+}
